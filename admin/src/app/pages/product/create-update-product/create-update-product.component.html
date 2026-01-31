@@ -1,0 +1,428 @@
+<div class="create-update-product-container">
+  <div class="page-header">
+    <button nz-button nzType="link" (click)="onCancel()" style="padding: 0; margin-bottom: 16px;">
+      <span nz-icon nzType="arrow-left"></span>
+      Back to Products
+    </button>
+  </div>
+
+  <nz-spin [nzSpinning]="loading">
+    <nz-card [nzTitle]="isEditMode ? 'Edit Product' : 'Create New Product'" [nzBordered]="true">
+      <form nz-form [formGroup]="productForm" (ngSubmit)="onSubmit()"  nzLayout="vertical">
+        <div class="form-row">
+          <div class="form-col-left">
+            <nz-form-item>
+              <nz-form-label nzRequired>Name</nz-form-label>
+              <nz-form-control
+                [nzErrorTip]="productForm.get('name')?.hasError('required') ? 'Name is required' : 
+                              productForm.get('name')?.hasError('maxlength') ? 'Name must not exceed 250 characters' : ''"
+              >
+                <input
+                  nz-input
+                  formControlName="name"
+                  placeholder="Enter product name"
+                  (blur)="generateSlug()"
+                  [class.error]="productForm.get('name')?.invalid && productForm.get('name')?.dirty"
+                />
+              </nz-form-control>
+            </nz-form-item>
+
+            <nz-form-item>
+              <nz-form-label nzRequired>Slug</nz-form-label>
+              <nz-form-control
+                [nzErrorTip]="productForm.get('slug')?.hasError('required') ? 'Slug is required' : 
+                              productForm.get('slug')?.hasError('maxlength') ? 'Slug must not exceed 250 characters' : ''"
+              >
+                <input
+                  nz-input
+                  formControlName="slug"
+                  placeholder="Enter product slug (auto-generated from name)"
+                  [class.error]="productForm.get('slug')?.invalid && productForm.get('slug')?.dirty"
+                />
+              </nz-form-control>
+            </nz-form-item>
+
+            <nz-form-item>
+              <nz-form-label nzRequired>Description</nz-form-label>
+              <nz-form-control
+                [nzErrorTip]="productForm.get('description')?.hasError('required') ? 'Description is required' : 
+                              productForm.get('description')?.hasError('maxlength') ? 'Description must not exceed 500 characters' : ''"
+              >
+                <textarea
+                  nz-input
+                  formControlName="description"
+                  placeholder="Enter product description"
+                  [nzAutosize]="{ minRows: 4, maxRows: 8 }"
+                  [class.error]="productForm.get('description')?.invalid && productForm.get('description')?.dirty"
+                ></textarea>
+                <div class="char-count">
+                  {{ productForm.get('description')?.value?.length || 0 }} / 500
+                </div>
+              </nz-form-control>
+            </nz-form-item>
+
+            <nz-form-item>
+              <nz-form-label>Image URL</nz-form-label>
+              <nz-form-control
+                [nzErrorTip]="productForm.get('imageUrl')?.hasError('invalidUrl') ? 'Please enter a valid URL' : 
+                              productForm.get('imageUrl')?.hasError('maxlength') ? 'URL must not exceed 500 characters' : ''"
+              >
+                <input
+                  nz-input
+                  formControlName="imageUrl"
+                  placeholder="Enter image URL (e.g., https://example.com/image.jpg)"
+                  [class.error]="productForm.get('imageUrl')?.invalid && productForm.get('imageUrl')?.dirty"
+                />
+              </nz-form-control>
+            </nz-form-item>
+
+            <nz-form-item>
+              <nz-form-label nzRequired>Category</nz-form-label>
+              <nz-form-control
+                nzErrorTip="Category is required"
+                [nzHasFeedback]="loadingCategories"
+              >
+                <nz-select
+                  formControlName="categoryId"
+                  placeholder="Select category"
+                  [nzLoading]="loadingCategories"
+                  [nzNotFoundContent]="loadingCategories ? 'Loading...' : 'No categories found'"
+                  nzShowSearch
+                  nzAllowClear
+                >
+                  <nz-option
+                    *ngFor="let category of categories"
+                    [nzValue]="category.id"
+                    [nzLabel]="category.name"
+                  ></nz-option>
+                </nz-select>
+              </nz-form-control>
+            </nz-form-item>
+          </div>
+
+          <div class="form-col-right" *ngIf="imagePreview">
+            <div class="image-preview">
+              <h4>Image Preview</h4>
+              <div class="preview-container">
+                <img [src]="imagePreview" alt="Product preview" (error)="imagePreview = null" />
+                <button
+                  nz-button
+                  nzType="link"
+                  nzDanger
+                  nzSize="small"
+                  (click)="productForm.patchValue({ imageUrl: '' }); imagePreview = null"
+                  style="margin-top: 8px;"
+                >
+                  Remove Image
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Variants Section -->
+        <nz-divider [nzText]="'Variants'" [nzOrientation]="'left'"></nz-divider>
+
+        <div class="variants-section">
+          <div class="variants-header">
+            <h3>Product Variants</h3>
+            <button
+              nz-button
+              nzType="dashed"
+              (click)="addVariant()"
+              [disabled]="loading"
+            >
+              <span nz-icon nzType="plus"></span>
+              Add Variant
+            </button>
+          </div>
+
+          <div class="variants-list" *ngIf="variantsFormArray.length > 0">
+            <div
+              *ngFor="let variant of variantsFormArray.controls; let i = index"
+              class="variant-item"
+              [formGroup]="$any(variant)"
+            >
+              <nz-card>
+                <div class="variant-card-header">
+                  <h4>Variant {{ i + 1 }}</h4>
+                  <button
+                    nz-button
+                    nzType="link"
+                    nzDanger
+                    nzSize="small"
+                    (click)="removeVariant(i)"
+                  >
+                    Remove
+                  </button>
+                </div>
+
+                <div class="variant-form-row">
+                  <nz-form-item class="variant-field">
+                    <nz-form-label nzRequired>SKU</nz-form-label>
+                    <nz-form-control
+                      [nzErrorTip]="variant.get('sku')?.hasError('required') ? 'SKU is required' : 
+                                    variant.get('sku')?.hasError('maxlength') ? 'SKU must not exceed 250 characters' : ''"
+                    >
+                      <input
+                        nz-input
+                        formControlName="sku"
+                        placeholder="Enter SKU"
+                      />
+                    </nz-form-control>
+                  </nz-form-item>
+
+                  <nz-form-item class="variant-field">
+                    <nz-form-label nzRequired>Price</nz-form-label>
+                    <nz-form-control
+                      [nzErrorTip]="variant.get('price')?.hasError('required') ? 'Price is required' : 
+                                    variant.get('price')?.hasError('min') ? 'Price must be greater than 0' : ''"
+                    >
+                      <nz-input-number
+                        formControlName="price"
+                        [nzMin]="0"
+                        [nzStep]="0.01"
+                        [nzPrecision]="2"
+                        style="width: 100%;"
+                      ></nz-input-number>
+                    </nz-form-control>
+                  </nz-form-item>
+
+                  <nz-form-item class="variant-field">
+                    <nz-form-label nzRequired>Quantity (Stock)</nz-form-label>
+                    <nz-form-control
+                      [nzErrorTip]="variant.get('quantity')?.hasError('required') ? 'Quantity is required' : 
+                                    variant.get('quantity')?.hasError('min') ? 'Quantity must be greater than or equal to 0' : ''"
+                    >
+                      <nz-input-number
+                        formControlName="quantity"
+                        [nzMin]="0"
+                        [nzStep]="1"
+                        [nzPrecision]="0"
+                        style="width: 100%;"
+                      ></nz-input-number>
+                    </nz-form-control>
+                  </nz-form-item>
+
+                  <nz-form-item class="variant-field">
+                    <nz-form-label>Image URL</nz-form-label>
+                    <nz-form-control>
+                      <input
+                        nz-input
+                        formControlName="imageUrl"
+                        placeholder="Enter variant image URL"
+                      />
+                    </nz-form-control>
+                  </nz-form-item>
+
+                  <nz-form-item class="variant-field">
+                    <nz-form-label>Active</nz-form-label>
+                    <nz-form-control>
+                      <nz-switch formControlName="isActive"></nz-switch>
+                    </nz-form-control>
+                  </nz-form-item>
+                </div>
+
+                <!-- Variant Options -->
+                <div class="variant-options">
+                  <div class="options-header">
+                    <h4>Options</h4>
+                    <button
+                      nz-button
+                      nzType="dashed"
+                      nzSize="small"
+                      (click)="addVariantOption(i)"
+                    >
+                      <span nz-icon nzType="plus"></span>
+                      Add Option
+                    </button>
+                  </div>
+
+                  <div
+                    *ngIf="getVariantOptions(i).length > 0"
+                    class="options-list"
+                  >
+                    <div
+                      *ngFor="let option of getVariantOptions(i).controls; let j = index"
+                      class="option-item"
+                      [formGroup]="$any(option)"
+                    >
+                      <div class="option-form-row">
+                        <nz-form-item class="option-field">
+                          <nz-form-label nzRequired>Option Name</nz-form-label>
+                          <nz-form-control
+                            [nzErrorTip]="option.get('optionName')?.hasError('required') ? 'Option name is required' : ''"
+                          >
+                            <input
+                              nz-input
+                              formControlName="optionName"
+                              placeholder="e.g., Color, Size"
+                            />
+                          </nz-form-control>
+                        </nz-form-item>
+
+                        <nz-form-item class="option-field">
+                          <nz-form-label nzRequired>Option Value</nz-form-label>
+                          <nz-form-control
+                            [nzErrorTip]="option.get('optionValue')?.hasError('required') ? 'Option value is required' : ''"
+                          >
+                            <input
+                              nz-input
+                              formControlName="optionValue"
+                              placeholder="e.g., Red, Large"
+                            />
+                          </nz-form-control>
+                        </nz-form-item>
+
+                        <nz-form-item class="option-field-actions">
+                          <nz-form-control>
+                            <button
+                              nz-button
+                              nzType="text"
+                              nzDanger
+                              nzSize="small"
+                              (click)="removeVariantOption(i, j)"
+                              class="remove-option-btn"
+                              type="button"
+                            >
+                              <span nz-icon nzType="delete"></span>
+                            </button>
+                          </nz-form-control>
+                        </nz-form-item>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div *ngIf="getVariantOptions(i).length === 0" class="no-options">
+                    <span>No options added. Click "Add Option" to add variant options (e.g., Color, Size).</span>
+                  </div>
+                </div>
+              </nz-card>
+            </div>
+          </div>
+
+          <div *ngIf="variantsFormArray.length === 0" class="no-variants">
+            <nz-empty
+              [nzNotFoundContent]="'No variants added'"
+              [nzNotFoundImage]="'simple'"
+            >
+              <span>Click "Add Variant" to create product variants with different options (e.g., Color, Size).</span>
+            </nz-empty>
+          </div>
+        </div>
+
+        <!-- Product Attributes Section -->
+        <nz-divider [nzText]="'Product Attributes'" [nzOrientation]="'left'"></nz-divider>
+
+        <div class="attributes-section">
+          <div class="attributes-header">
+            <h3>Product Attributes</h3>
+            <button
+              nz-button
+              nzType="dashed"
+              (click)="addAttribute()"
+              [disabled]="loading"
+            >
+              <span nz-icon nzType="plus"></span>
+              Add Attribute
+            </button>
+          </div>
+
+          <div class="attributes-list" *ngIf="attributesFormArray.length > 0">
+            <nz-table
+              [nzData]="attributesFormArray.controls"
+              [nzShowPagination]="false"
+              [nzFrontPagination]="false"
+              [nzBordered]="true"
+            >
+              <thead>
+                <tr>
+                  <th>Attribute Name</th>
+                  <th>Attribute Value</th>
+                  <th nzWidth="80px" nzAlign="center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let attribute of attributesFormArray.controls; let i = index" [formGroup]="$any(attribute)">
+                  <td>
+                    <nz-form-item style="margin-bottom: 0;">
+                      <nz-form-control
+                        [nzErrorTip]="attribute.get('attributeName')?.hasError('required') ? 'Attribute name is required' : ''"
+                      >
+                        <input
+                          nz-input
+                          formControlName="attributeName"
+                          placeholder="e.g., Brand, Material"
+                        />
+                      </nz-form-control>
+                    </nz-form-item>
+                  </td>
+                  <td>
+                    <nz-form-item style="margin-bottom: 0;">
+                      <nz-form-control
+                        [nzErrorTip]="attribute.get('attributeValue')?.hasError('required') ? 'Attribute value is required' : ''"
+                      >
+                        <input
+                          nz-input
+                          formControlName="attributeValue"
+                          placeholder="e.g., Zara, Cotton"
+                        />
+                      </nz-form-control>
+                    </nz-form-item>
+                  </td>
+                  <td nzAlign="center">
+                    <button
+                      nz-button
+                      nzType="text"
+                      nzDanger
+                      nzSize="small"
+                      (click)="removeAttribute(i)"
+                      class="remove-attribute-btn"
+                      type="button"
+                    >
+                      <span nz-icon nzType="delete"></span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </nz-table>
+          </div>
+
+          <div *ngIf="attributesFormArray.length === 0" class="no-attributes">
+            <nz-empty
+              [nzNotFoundContent]="'No attributes added'"
+              [nzNotFoundImage]="'simple'"
+            >
+              <span>Click "Add Attribute" to add product attributes (e.g., Brand, Material, Gender).</span>
+            </nz-empty>
+          </div>
+        </div>
+
+        <nz-form-item>
+          <nz-form-control>
+            <div class="form-actions">
+              <button
+                nz-button
+                nzType="primary"
+                [nzLoading]="loading"
+                [disabled]="productForm.invalid || loadingCategories"
+                style="margin-right: 8px; min-width: 100px;"
+              >
+                {{ isEditMode ? 'Update Product' : 'Create Product' }}
+              </button>
+              <button
+                nz-button
+                (click)="onCancel()"
+                [disabled]="loading"
+                style="min-width: 100px;"
+              >
+                Cancel
+              </button>
+            </div>
+          </nz-form-control>
+        </nz-form-item>
+      </form>
+    </nz-card>
+  </nz-spin>
+</div>
+

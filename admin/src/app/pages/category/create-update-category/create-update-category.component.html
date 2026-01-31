@@ -1,0 +1,63 @@
+<div class="create-update-category-container">
+  <nz-spin [nzSpinning]="loading">
+    <nz-card [nzTitle]="isEditMode ? 'Edit Category' : 'Create New Category'">
+      <form nz-form [formGroup]="categoryForm" (ngSubmit)="onSubmit()"  nzLayout="vertical">
+        <nz-form-item>
+          <nz-form-label [nzSpan]="6" nzRequired>Name</nz-form-label>
+          <nz-form-control [nzSpan]="18" nzErrorTip="Name is required">
+            <input
+              nz-input
+              formControlName="name"
+              placeholder="Enter category name"
+              (blur)="generateSlug()"
+            />
+          </nz-form-control>
+        </nz-form-item>
+
+        <nz-form-item>
+          <nz-form-label [nzSpan]="6" nzRequired>Slug</nz-form-label>
+          <nz-form-control [nzSpan]="18" nzErrorTip="Slug is required">
+            <input
+              nz-input
+              formControlName="slug"
+              placeholder="Enter category slug (auto-generated from name)"
+            />
+          </nz-form-control>
+        </nz-form-item>
+
+        <!-- <nz-form-item>
+          <nz-form-label [nzSpan]="6">Parent Category</nz-form-label>
+          <nz-form-control [nzSpan]="18">
+            <nz-select
+              formControlName="parentId"
+              placeholder="Select parent category (optional)"
+              [nzAllowClear]="true"
+            >
+              <nz-option
+                *ngFor="let category of parentCategories"
+                [nzValue]="category.id"
+                [nzLabel]="category.name"
+              ></nz-option>
+            </nz-select>
+          </nz-form-control>
+        </nz-form-item> -->
+
+        <nz-form-item>
+          <nz-form-control [nzOffset]="6" [nzSpan]="18">
+            <button
+              nz-button
+              nzType="primary"
+              [nzLoading]="loading"
+              [disabled]="categoryForm.invalid"
+              style="margin-right: 8px;"
+            >
+              {{ isEditMode ? 'Update' : 'Create' }}
+            </button>
+            <button nz-button (click)="onCancel()">Cancel</button>
+          </nz-form-control>
+        </nz-form-item>
+      </form>
+    </nz-card>
+  </nz-spin>
+</div>
+
